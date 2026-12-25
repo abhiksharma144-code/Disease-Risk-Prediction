@@ -1,0 +1,152 @@
+"""Prebuilt sample clinical profiles for quick testing and demonstrations."""
+
+from __future__ import annotations
+
+from typing import Any
+
+SAMPLE_PROFILES: dict[str, dict[str, dict[str, Any]]] = {
+    "diabetes": {
+        "Low Risk": {
+            "description": "Young adult with normal glucose, healthy BMI, and low family risk score.",
+            "values": {
+                "pregnancies": 1,
+                "glucose": 89.0,
+                "blood_pressure": 68.0,
+                "skin_thickness": 21.0,
+                "insulin": 75.0,
+                "bmi": 22.4,
+                "diabetes_pedigree": 0.22,
+                "age": 26,
+            },
+        },
+        "Moderate Risk": {
+            "description": "Mid-life profile with borderline elevated glucose and overweight BMI.",
+            "values": {
+                "pregnancies": 3,
+                "glucose": 128.0,
+                "blood_pressure": 78.0,
+                "skin_thickness": 29.0,
+                "insulin": 135.0,
+                "bmi": 29.5,
+                "diabetes_pedigree": 0.48,
+                "age": 41,
+            },
+        },
+        "High Risk": {
+            "description": "Elevated glucose, obesity-range BMI, strong family history, and older age.",
+            "values": {
+                "pregnancies": 6,
+                "glucose": 178.0,
+                "blood_pressure": 88.0,
+                "skin_thickness": 38.0,
+                "insulin": 260.0,
+                "bmi": 37.8,
+                "diabetes_pedigree": 1.12,
+                "age": 54,
+            },
+        },
+    },
+    "heart": {
+        "Low Risk": {
+            "description": "Active younger adult with normal BP, healthy cholesterol, and strong exercise heart rate.",
+            "values": {
+                "age": 38,
+                "sex": 0,
+                "cp": 1,
+                "trestbps": 116.0,
+                "chol": 182.0,
+                "fbs": 0,
+                "restecg": 0,
+                "thalach": 174.0,
+                "exang": 0,
+                "oldpeak": 0.0,
+                "slope": 0,
+                "ca": 0,
+                "thal": 1,
+            },
+        },
+        "Moderate Risk": {
+            "description": "Middle-aged adult with mildly elevated BP and borderline cholesterol.",
+            "values": {
+                "age": 54,
+                "sex": 1,
+                "cp": 2,
+                "trestbps": 136.0,
+                "chol": 244.0,
+                "fbs": 0,
+                "restecg": 0,
+                "thalach": 146.0,
+                "exang": 0,
+                "oldpeak": 1.0,
+                "slope": 1,
+                "ca": 0,
+                "thal": 1,
+            },
+        },
+        "High Risk": {
+            "description": "Older adult with asymptomatic angina profile, ST depression, and vessel narrowing.",
+            "values": {
+                "age": 63,
+                "sex": 1,
+                "cp": 3,
+                "trestbps": 156.0,
+                "chol": 288.0,
+                "fbs": 1,
+                "restecg": 2,
+                "thalach": 118.0,
+                "exang": 1,
+                "oldpeak": 2.8,
+                "slope": 1,
+                "ca": 2,
+                "thal": 3,
+            },
+        },
+    },
+    "stroke": {
+        "Low Risk": {
+            "description": "Younger non-smoker with normal glucose, healthy BMI, and no vascular history.",
+            "values": {
+                "gender": "Female",
+                "age": 29.0,
+                "hypertension": 0,
+                "heart_disease": 0,
+                "ever_married": "No",
+                "work_type": "Private",
+                "residence_type": "Urban",
+                "avg_glucose_level": 84.0,
+                "bmi": 22.8,
+                "smoking_status": "never smoked",
+            },
+        },
+        "Moderate Risk": {
+            "description": "Older adult with borderline glucose and former smoking history.",
+            "values": {
+                "gender": "Male",
+                "age": 56.0,
+                "hypertension": 0,
+                "heart_disease": 0,
+                "ever_married": "Yes",
+                "work_type": "Private",
+                "residence_type": "Rural",
+                "avg_glucose_level": 124.0,
+                "bmi": 28.4,
+                "smoking_status": "formerly smoked",
+            },
+        },
+        "High Risk": {
+            "description": "Senior profile with hypertension, heart disease, high glucose, and current smoking.",
+            "values": {
+                "gender": "Male",
+                "age": 74.0,
+                "hypertension": 1,
+                "heart_disease": 1,
+                "ever_married": "Yes",
+                "work_type": "Self-employed",
+                "residence_type": "Urban",
+                "avg_glucose_level": 218.0,
+                "bmi": 32.6,
+                "smoking_status": "smokes",
+            },
+        },
+    },
+}
