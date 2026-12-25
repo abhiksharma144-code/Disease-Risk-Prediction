@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
 ![Tests](https://github.com/abhiksharma144-code/Disease-Risk-Prediction/actions/workflows/tests.yml/badge.svg?branch=main)
-![Live App](https://img.shields.io/badge/Live_App-Coming_Soon-0F766E?style=flat-square&logo=streamlit&logoColor=white)
+[![Live App](https://img.shields.io/badge/Live_App-Streamlit_Cloud-0F766E?style=flat-square&logo=streamlit&logoColor=white)](https://disease-risk-prediction-6au6casrnnj8ghzkdx6stb.streamlit.app)
 
 An end-to-end, explainable machine learning web application built with **Streamlit** and **scikit-learn** that estimates relative screening risk for **Type 2 Diabetes**, **Cardiovascular / Heart Disease**, and **Stroke**.
 
@@ -147,6 +147,8 @@ streamlit run app.py
 
 ## ☁️ Deployment (Streamlit Community Cloud)
 
+**Live App:** https://disease-risk-prediction-6au6casrnnj8ghzkdx6stb.streamlit.app
+
 Deploy from [share.streamlit.io](https://share.streamlit.io/):
 - **Repository:** `abhiksharma144-code/Disease-Risk-Prediction`
 - **Branch:** `main`
@@ -156,7 +158,7 @@ Deploy from [share.streamlit.io](https://share.streamlit.io/):
 **Fast Cold Boots & Version Resilience:**  
 The pre-trained artifacts in `ml/artifacts/` were serialized with **Python 3.11.9**, **`scikit-learn==1.9.1`**, **`numpy==2.4.6`**, **`pandas==2.3.3`**, and **`joblib==1.6.0`**. Selecting Python 3.11 on Streamlit Community Cloud (and optionally pinning `scikit-learn==1.9.1`) lets the app load `.joblib` artifacts directly in milliseconds. If a cloud environment ever installs a different `scikit-learn` version, `src/predictor.py` automatically detects the mismatch or unpickling error and rebuilds the exact deterministic pipelines in memory from `ml/data/*.csv`.
 
-*(Update the **Live App** badge URL at the top of this README once your Streamlit Community Cloud URL is finalized.)*
+*(The live app URL above is linked from the **Live App** badge at the top of this README.)*
 
 ---
 
