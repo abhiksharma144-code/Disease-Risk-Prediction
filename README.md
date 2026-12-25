@@ -1,8 +1,34 @@
 # 🩺 HealthPredict — Disease Risk Prediction
 
-An end-to-end, explainable machine learning web application built with **Streamlit** and **scikit-learn** that estimates an individual's relative screening risk for **Type 2 Diabetes**, **Cardiovascular / Heart Disease**, and **Stroke**.
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
+![Tests](https://github.com/abhiksharma144-code/Disease-Risk-Prediction/actions/workflows/tests.yml/badge.svg?branch=main)
+![Live App](https://img.shields.io/badge/Live_App-Coming_Soon-0F766E?style=flat-square&logo=streamlit&logoColor=white)
+
+An end-to-end, explainable machine learning web application built with **Streamlit** and **scikit-learn** that estimates relative screening risk for **Type 2 Diabetes**, **Cardiovascular / Heart Disease**, and **Stroke**.
+
+> **Portfolio Summary:** Designed as a production-minded ML screening system covering **6,181 real clinical records**, leak-free `scikit-learn` preprocessing pipelines, recall-prioritized 5-fold stratified CV model selection, dependency-free local feature attribution (two-sided interventional + exact log-odds SHAP for linear models), strict Pydantic v2 validation, version-resilient artifact loading (automatic in-memory rebuild on `scikit-learn` pickle mismatch), CI testing via GitHub Actions, and a clinical Plotly dashboard — all with zero server-side health data storage.
 
 > **Medical Disclaimer:** HealthPredict is an educational ML screening tool for informational purposes only. It does **not** provide a medical diagnosis, prognosis, or treatment plan. Always consult a qualified healthcare professional before making medical decisions.
+
+---
+
+## 🏛️ Architecture
+
+```mermaid
+flowchart LR
+    A["Public Clinical Datasets (ml/data/*.csv)"] --> B["Training Pipeline (ml/train_models.py)"]
+    B --> C["Artifacts (ml/artifacts/*.joblib + metadata.json)"]
+    C --> D["Resilient Loader (src/predictor.py)"]
+    A -. "Auto in-memory rebuild on sklearn mismatch" .-> D
+    E["User Inputs (app.py)"] --> F["Pydantic v2 Validation (src/schemas.py)"]
+    F --> D
+    D --> G["Risk Score & Tiering"]
+    D --> H["Local Feature Attribution"]
+    G --> I["Plotly Gauge & Preventive Guidance"]
+    H --> I
+    I --> J["Session History & .txt/.json/.csv Export"]
+```
 
 ---
 
@@ -49,11 +75,16 @@ All models were trained inside leak-free `scikit-learn` `Pipeline` objects (`Sim
 
 ```text
 Disease-Risk-Prediction/
-├── app.py                          # Main Streamlit web application
-├── requirements.txt                # Python dependencies for local & Streamlit Cloud
+├── .github/
+│   └── workflows/
+│       └── tests.yml               # CI workflow running pytest on pushes/PRs to main
 ├── .streamlit/
 │   └── config.toml                 # Clinical teal/slate theme & server settings
+├── app.py                          # Main Streamlit web application
+├── requirements.txt                # Python dependencies (with artifact version note)
+├── runtime.txt                     # Target Python runtime (python-3.11.9)
 ├── ml/
+│   ├── __init__.py
 │   ├── data/                       # Standardized public CSV datasets
 │   │   ├── diabetes.csv
 │   │   ├── heart.csv
@@ -64,16 +95,16 @@ Disease-Risk-Prediction/
 │   │   ├── stroke_model.joblib
 │   │   └── metadata.json
 │   ├── download_data.py            # Reproducible dataset downloader & cleaner
-│   └── train_models.py             # Multi-model training, CV, evaluation & export
+│   └── train_models.py             # Multi-model training, CV, evaluation & in-memory trainer
 ├── src/
 │   ├── schemas.py                  # Pydantic validation, labels, tooltips, option maps
-│   ├── predictor.py                # Model loading, inference, local explainability, reports
+│   ├── predictor.py                # Resilient model loading, inference, explainability, reports
 │   ├── recommendations.py          # Personalized preventive guidance & medical disclaimer
 │   ├── sample_profiles.py          # Low / Moderate / High risk demo profiles
 │   ├── charts.py                   # Interactive Plotly gauges, SHAP bars, ROC & CM charts
 │   └── ui_styles.py                # Calm, high-contrast, clinical CSS styling
 ├── tests/
-│   └── test_app.py                 # Automated unit & Streamlit AppTest suite
+│   └── test_app.py                 # Automated unit, AppTest & pickle-fallback test suite
 ├── healthpredict_project_handoff.md
 └── README.md
 ```
@@ -116,10 +147,16 @@ streamlit run app.py
 
 ## ☁️ Deployment (Streamlit Community Cloud)
 
-This repository is ready for one-click deployment on [Streamlit Community Cloud](https://share.streamlit.io/):
+Deploy from [share.streamlit.io](https://share.streamlit.io/):
 - **Repository:** `abhiksharma144-code/Disease-Risk-Prediction`
 - **Branch:** `main`
 - **Main file path:** `app.py`
+- **Recommended Python version:** `3.11` (under *Advanced settings*)
+
+**Fast Cold Boots & Version Resilience:**  
+The pre-trained artifacts in `ml/artifacts/` were serialized with **Python 3.11.9**, **`scikit-learn==1.9.1`**, **`numpy==2.4.6`**, **`pandas==2.3.3`**, and **`joblib==1.6.0`**. Selecting Python 3.11 on Streamlit Community Cloud (and optionally pinning `scikit-learn==1.9.1`) lets the app load `.joblib` artifacts directly in milliseconds. If a cloud environment ever installs a different `scikit-learn` version, `src/predictor.py` automatically detects the mismatch or unpickling error and rebuilds the exact deterministic pipelines in memory from `ml/data/*.csv`.
+
+*(Update the **Live App** badge URL at the top of this README once your Streamlit Community Cloud URL is finalized.)*
 
 ---
 
@@ -127,7 +164,7 @@ This repository is ready for one-click deployment on [Streamlit Community Cloud]
 
 - **Frontend / App Framework:** Streamlit, Plotly, Custom Clinical CSS
 - **Machine Learning:** scikit-learn, pandas, numpy, joblib
-- **Validation & Testing:** Pydantic v2, pytest, Streamlit AppTest
+- **Validation, Testing & CI:** Pydantic v2, pytest, Streamlit AppTest, GitHub Actions
 
 ---
 

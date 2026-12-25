@@ -1,3 +1,8 @@
+# Compatible ranges for reliable builds across Python 3.10-3.13 environments.
+# Pre-trained artifacts in ml/artifacts/ were serialized with:
+#   Python 3.11.9 | scikit-learn==1.9.1 | numpy==2.4.6 | pandas==2.3.3 | joblib==1.6.0
+# On Streamlit Community Cloud, select Python 3.11 in Advanced Settings (and optionally
+# pin scikit-learn==1.9.1) to load artifacts directly and skip the ~3s automatic in-memory rebuild.
 streamlit>=1.40.0,<2.0.0
 pandas>=2.2.0,<3.0.0
 numpy>=1.26.0,<3.0.0
