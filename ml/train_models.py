@@ -20,6 +20,7 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.impute import SimpleImputer
@@ -237,7 +238,8 @@ def _extract_global_importances(
     return ranked
 
 
-def train_disease(disease_id: str, cfg: dict[str, Any]) -> dict[str, Any]:
+def train_disease_in_memory(disease_id: str, cfg: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    """Train a disease pipeline and return (best_pipeline, metadata_dict) without writing disk."""
     data_path = DATA_DIR / cfg["data_file"]
     if not data_path.exists():
         raise FileNotFoundError(f"Dataset not found: {data_path}. Run ml/download_data.py first.")
@@ -250,7 +252,6 @@ def train_disease(disease_id: str, cfg: dict[str, Any]) -> dict[str, Any]:
     X = df[all_feats].copy()
     y = df["target"].astype(int).copy()
 
-    # Keep categorical columns typed consistently (strings for object cols, float/int for numeric codes)
     for col in cat_feats:
         if X[col].dtype == object:
             X[col] = X[col].fillna(X[col].mode().iloc[0]).astype(str)
@@ -274,7 +275,6 @@ def train_disease(disease_id: str, cfg: dict[str, Any]) -> dict[str, Any]:
             ]
         )
 
-        # Stratified 5-fold cross validation on training split
         cv_scores = cross_validate(
             pipe,
             X_train,
@@ -299,14 +299,11 @@ def train_disease(disease_id: str, cfg: dict[str, Any]) -> dict[str, Any]:
         cm = confusion_matrix(y_test, y_pred).tolist()
         fpr, tpr, _ = roc_curve(y_test, y_proba)
 
-        # Screening selection score: emphasize Recall (sensitivity) and ROC-AUC equally, with small F1 tie-break
         cv_auc = float(np.mean(cv_scores["test_roc_auc"]))
         cv_rec = float(np.mean(cv_scores["test_recall"]))
         cv_f1 = float(np.mean(cv_scores["test_f1"]))
-        # Use balanced CV metrics so model choice doesn't overfit test split
         selection_score = 0.50 * cv_auc + 0.35 * cv_rec + 0.15 * cv_f1
 
-        # Guard against uncalibrated imbalanced Gradient Boosting having low recall at 0.45
         if rec == 0.0:
             selection_score -= 0.50
 
@@ -347,15 +344,9 @@ def train_disease(disease_id: str, cfg: dict[str, Any]) -> dict[str, Any]:
     best_name = max(model_results.keys(), key=lambda m: model_results[m]["selection_score"])
     best_pipe = fitted_pipelines[best_name]
 
-    # Save best model pipeline
-    model_path = ARTIFACTS_DIR / f"{disease_id}_model.joblib"
-    joblib.dump(best_pipe, model_path)
-
-    # Compute baseline profile & background reference sample (for fast interventional SHAP-style explanations)
     baseline_profile = _compute_baseline_profile(X_train, num_feats, cat_feats)
     baseline_proba = float(best_pipe.predict_proba(pd.DataFrame([baseline_profile]))[0, 1])
 
-    # Small representative background summary from training data (60 rows stratified by outcome)
     bg_df = X_train.copy()
     bg_df["_y"] = y_train.values
     bg_sample_parts = []
@@ -370,14 +361,7 @@ def train_disease(disease_id: str, cfg: dict[str, Any]) -> dict[str, Any]:
     global_importances = _extract_global_importances(best_pipe, num_feats, cat_feats)
     feature_stats = _compute_feature_stats(X_train, num_feats)
 
-    logger.info(
-        "Selected best model for '%s': %s -> saved %s",
-        disease_id,
-        best_name,
-        model_path.name,
-    )
-
-    return {
+    d_meta = {
         "disease_id": disease_id,
         "name": cfg["name"],
         "dataset_source": cfg["dataset_source"],
@@ -402,11 +386,43 @@ def train_disease(disease_id: str, cfg: dict[str, Any]) -> dict[str, Any]:
         "global_importances": global_importances,
         "models": model_results,
     }
+    return best_pipe, d_meta
+
+
+def train_disease(disease_id: str, cfg: dict[str, Any]) -> dict[str, Any]:
+    best_pipe, d_meta = train_disease_in_memory(disease_id, cfg)
+    model_path = ARTIFACTS_DIR / f"{disease_id}_model.joblib"
+    joblib.dump(best_pipe, model_path)
+    logger.info(
+        "Selected best model for '%s': %s -> saved %s",
+        disease_id,
+        d_meta["selected_model"],
+        model_path.name,
+    )
+    return d_meta
+
+
+def train_all_in_memory() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Train all disease pipelines in memory and return (pipelines_dict, metadata_dict)."""
+    metadata: dict[str, Any] = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "sklearn_version": sklearn.__version__,
+        "random_state": RANDOM_STATE,
+        "selection_policy": "0.50 * CV ROC-AUC + 0.35 * CV Recall + 0.15 * CV F1",
+        "diseases": {},
+    }
+    pipelines: dict[str, Any] = {}
+    for disease_id, cfg in DISEASE_CONFIGS.items():
+        pipe, d_meta = train_disease_in_memory(disease_id, cfg)
+        pipelines[disease_id] = pipe
+        metadata["diseases"][disease_id] = d_meta
+    return pipelines, metadata
 
 
 def main() -> None:
     metadata: dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "sklearn_version": sklearn.__version__,
         "random_state": RANDOM_STATE,
         "selection_policy": "0.50 * CV ROC-AUC + 0.35 * CV Recall + 0.15 * CV F1",
         "diseases": {},

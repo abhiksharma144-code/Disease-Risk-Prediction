@@ -3,22 +3,29 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 
 from src.recommendations import MEDICAL_DISCLAIMER, generate_recommendations
 from src.schemas import FEATURE_LABELS, format_feature_value, validate_inputs
 
+logger = logging.getLogger(__name__)
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ARTIFACTS_DIR = PROJECT_ROOT / "ml" / "artifacts"
 METADATA_PATH = ARTIFACTS_DIR / "metadata.json"
+
+# In-memory cache so we never repeatedly retrain if disk pickles mismatch runtime sklearn version
+_RUNTIME_METADATA: dict[str, Any] | None = None
+_RUNTIME_BUNDLES: dict[str, "ModelBundle"] = {}
 
 RISK_COLORS: dict[str, dict[str, str]] = {
     "Low": {"hex": "#0F766E", "bg": "#CCFBF1", "border": "#5EEAD4", "text": "#115E59"},
@@ -34,28 +41,83 @@ class ModelBundle:
     metadata: dict[str, Any]
 
 
-@lru_cache(maxsize=1)
-def load_all_metadata() -> dict[str, Any]:
+def _rebuild_models_in_memory() -> tuple[dict[str, Any], dict[str, ModelBundle]]:
+    """Deterministically retrain models from committed ml/data CSVs using current sklearn."""
+    global _RUNTIME_METADATA, _RUNTIME_BUNDLES
+    from ml.train_models import train_all_in_memory
+
+    logger.warning(
+        "Rebuilding HealthPredict models in memory for scikit-learn %s.", sklearn.__version__
+    )
+    pipelines, metadata = train_all_in_memory()
+    bundles: dict[str, ModelBundle] = {}
+    for did, d_meta in metadata["diseases"].items():
+        bundles[did] = ModelBundle(disease_id=did, pipeline=pipelines[did], metadata=d_meta)
+
+    _RUNTIME_METADATA = metadata
+    _RUNTIME_BUNDLES = bundles
+    return metadata, bundles
+
+
+def _ensure_artifacts_loaded() -> tuple[dict[str, Any], dict[str, ModelBundle]]:
+    """Load serialized artifacts if compatible with runtime sklearn; otherwise rebuild in memory."""
+    global _RUNTIME_METADATA, _RUNTIME_BUNDLES
+    if _RUNTIME_METADATA is not None and _RUNTIME_BUNDLES:
+        return _RUNTIME_METADATA, _RUNTIME_BUNDLES
+
     if not METADATA_PATH.exists():
-        raise FileNotFoundError(
-            f"Model metadata not found at {METADATA_PATH}. Run `python ml/train_models.py` first."
-        )
-    with METADATA_PATH.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
+        return _rebuild_models_in_memory()
+
+    try:
+        with METADATA_PATH.open("r", encoding="utf-8") as fh:
+            metadata = json.load(fh)
+
+        saved_ver = metadata.get("sklearn_version")
+        if saved_ver is not None and saved_ver != sklearn.__version__:
+            logger.warning(
+                "Artifact sklearn version mismatch (saved=%s, runtime=%s); rebuilding.",
+                saved_ver,
+                sklearn.__version__,
+            )
+            return _rebuild_models_in_memory()
+
+        diseases = metadata.get("diseases", {})
+        if not diseases:
+            return _rebuild_models_in_memory()
+
+        bundles: dict[str, ModelBundle] = {}
+        for did, d_meta in diseases.items():
+            model_path = ARTIFACTS_DIR / d_meta["model_file"]
+            if not model_path.exists():
+                return _rebuild_models_in_memory()
+            pipeline = joblib.load(model_path)
+            bundles[did] = ModelBundle(disease_id=did, pipeline=pipeline, metadata=d_meta)
+
+        _RUNTIME_METADATA = metadata
+        _RUNTIME_BUNDLES = bundles
+        return metadata, bundles
+    except Exception as exc:
+        logger.warning("Failed loading serialized artifacts (%s); rebuilding in memory.", exc)
+        return _rebuild_models_in_memory()
 
 
-@lru_cache(maxsize=8)
+def load_all_metadata() -> dict[str, Any]:
+    metadata, _ = _ensure_artifacts_loaded()
+    return metadata
+
+
 def load_model_bundle(disease_id: str) -> ModelBundle:
-    all_meta = load_all_metadata()
-    diseases = all_meta.get("diseases", {})
-    if disease_id not in diseases:
-        raise KeyError(f"Disease model '{disease_id}' not found in metadata.")
-    d_meta = diseases[disease_id]
-    model_path = ARTIFACTS_DIR / d_meta["model_file"]
-    if not model_path.exists():
-        raise FileNotFoundError(f"Model artifact not found: {model_path}")
-    pipeline = joblib.load(model_path)
-    return ModelBundle(disease_id=disease_id, pipeline=pipeline, metadata=d_meta)
+    _, bundles = _ensure_artifacts_loaded()
+    if disease_id not in bundles:
+        raise KeyError(f"Disease model '{disease_id}' not found in loaded bundles.")
+    return bundles[disease_id]
+
+
+def reset_model_cache() -> None:
+    """Clear in-memory model caches (useful for testing)."""
+    global _RUNTIME_METADATA, _RUNTIME_BUNDLES
+    _RUNTIME_METADATA = None
+    _RUNTIME_BUNDLES = {}
 
 
 def classify_risk_tier(probability: float, risk_bands: dict[str, float]) -> str:

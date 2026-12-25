@@ -81,3 +81,21 @@ def test_streamlit_app_boots_and_navigates_all_pages() -> None:
     # Navigate to Model Performance
     at.sidebar.radio[0].set_value("Model Performance").run()
     assert not at.exception
+
+
+def test_pickle_mismatch_fallback_rebuilds_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
+    import joblib
+    from src import predictor
+
+    predictor.reset_model_cache()
+
+    def _boom(_path: object) -> None:
+        raise TypeError("cinit() takes exactly 4 positional arguments (3 given)")
+
+    monkeypatch.setattr(joblib, "load", _boom)
+    meta = predictor.load_all_metadata()
+    for did in DISEASE_ORDER:
+        assert did in meta["diseases"]
+        res = predictor.predict_disease_risk(did, SAMPLE_PROFILES[did]["Low Risk"]["values"])
+        assert 0.0 <= res["probability"] <= 1.0
+    predictor.reset_model_cache()
