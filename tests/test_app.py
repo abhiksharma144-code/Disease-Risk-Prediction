@@ -55,10 +55,29 @@ def test_validation_rejects_out_of_range_values() -> None:
         validate_inputs("stroke", bad_stroke)
 
 
-def test_streamlit_app_boots_without_exception() -> None:
+def test_streamlit_app_boots_and_navigates_all_pages() -> None:
+    from pathlib import Path
     from streamlit.testing.v1 import AppTest
 
-    at = AppTest.from_file("app.py", default_timeout=30)
+    app_path = Path(__file__).resolve().parent.parent / "app.py"
+    at = AppTest.from_file(str(app_path), default_timeout=30)
     at.run()
     assert not at.exception
-    assert len(at.markdown) > 0
+
+    # Navigate to Risk Assessment and submit a prediction
+    at.sidebar.radio[0].set_value("Risk Assessment").run()
+    assert not at.exception
+    assert len(at.button) > 0
+
+    # Submit the default diabetes form
+    submit_btn = [b for b in at.button if "Risk Assessment" in b.label][0]
+    submit_btn.click().run()
+    assert not at.exception
+
+    # Navigate to Assessment History
+    at.sidebar.radio[0].set_value("Assessment History").run()
+    assert not at.exception
+
+    # Navigate to Model Performance
+    at.sidebar.radio[0].set_value("Model Performance").run()
+    assert not at.exception
